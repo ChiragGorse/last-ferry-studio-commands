@@ -16,11 +16,16 @@
   .head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   h2 { font-size:16px; margin:0; }
   button { min-width:84px; padding:8px 16px; border:0; border-radius:7px; background:var(--btn); color:var(--btntext); font:600 14px system-ui, sans-serif; cursor:pointer; }
-  button:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
+  button:focus-visible, [role="tab"]:focus-visible { outline:2px solid var(--text); outline-offset:2px; }
   pre { margin:0; padding:12px; max-height:220px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; background:var(--code); border-radius:7px; font:12.5px/1.5 Consolas, monospace; user-select:all; }
   .note { padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); }
   label { color:var(--dim); }
   input { width:80px; margin-left:6px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--code); color:var(--text); font:inherit; }
+  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); }
+  [role="tab"] { min-width:0; padding:8px 14px; border-radius:7px 7px 0 0; background:transparent; color:var(--dim); border:1px solid transparent; border-bottom:0; margin-bottom:-1px; }
+  [role="tab"][aria-selected="true"] { background:var(--card); color:var(--text); border-color:var(--line); }
+  [role="tabpanel"] { display:grid; gap:16px; }
+  [role="tabpanel"][hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -32,19 +37,44 @@
 
   <p class="note"><strong>When you spawn in:</strong> move around before you move the camera.</p>
 
-  <section class="card">
-    <div class="head"><h2>Lobby</h2><button type="button" data-copy="lobby">Copy</button></div>
-    <p>Puts the normal lighting back and moves the camera to the lobby. Run this before you press Play, save or publish.</p>
-    <pre id="lobby">local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do local v=L:GetAttribute("Old"..k) if v~=nil then L[k]=v L:SetAttribute("Old"..k,nil) end end local g=L:FindFirstChild("IntroPreviewGrade") if g then g:Destroy() end workspace.CurrentCamera.CFrame=CFrame.lookAt(Vector3.new(52,34,272),Vector3.new(8,8,228)) workspace.CurrentCamera.FieldOfView=70</pre>
-  </section>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-cutscenes" aria-controls="panel-cutscenes" aria-selected="true">Cutscenes</button>
+    <button type="button" role="tab" id="tab-locations" aria-controls="panel-locations" aria-selected="false" tabindex="-1">Locations</button>
+  </div>
 
-  <section class="card">
-    <div class="head"><h2>Intro cutscene</h2><button type="button" data-copy="intro">Copy</button></div>
-    <p>Poses the cutscene at any moment, seen through its own camera, with its in-game lighting. Replaces everything in the Preview folder (copies of your Ayan and Subrata rigs are in ServerStorage → "Intro rigs (originals)").</p>
-    <label>Cutscene second <input id="time" type="number" min="0" max="102.7" step="any" value="86"></label>
-    <p>0 opening wide, 33 the mask comes out, 40 mask on, 66 the hit, 72 "It came from this side", 84 the crocodile rises, 86 tug-of-war, 92 the plunge, 100 the player reveal. The cutscene is 102.7 s; gameplay starts right after it.</p>
-    <pre id="intro">local c=86 local F=game.ReplicatedStorage.LF_Intro:Clone() local T=require(F.Timeline) local t=T.begin+c local w=workspace.LF_Introduction local old=w:FindFirstChild("Preview") if old then old:Destroy() end local P=Instance.new("Folder") P.Name="Preview" P.Parent=w local cf=T.boat(t,1,0) local draw,dir=require(F.Scene)(P,false) draw(t,cf,1,false,CFrame.new(),0) local cam=workspace.CurrentCamera cam.CFrame,cam.FieldOfView=dir:camera(c,cf,T.level(t),cf,false) cam.Focus=cam.CFrame*CFrame.new(0,0,-12) local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do if L:GetAttribute("Old"..k)==nil then L:SetAttribute("Old"..k,L[k]) end end local d=math.clamp(c/T.cut.length*T.play/167,0,1) local rgb=Color3.fromRGB L.ClockTime=17.52+d*1.93 L.FogStart=12 L.FogEnd=214-d*57 L.FogColor=rgb(194,161,128):Lerp(rgb(39,58,65),d) L.Ambient=rgb(66,72,80) L.OutdoorAmbient=rgb(103,112,120) local g=L:FindFirstChild("IntroPreviewGrade") or Instance.new("ColorCorrectionEffect") g.Name="IntroPreviewGrade" g.Saturation=-.26 g.TintColor=rgb(255,232,205):Lerp(rgb(180,213,227),d) g.Parent=L</pre>
-  </section>
+  <div role="tabpanel" id="panel-cutscenes" aria-labelledby="tab-cutscenes">
+    <section class="card">
+      <div class="head"><h2>Intro cutscene</h2><button type="button" data-copy="intro">Copy</button></div>
+      <p>Poses the cutscene at any moment, seen through its own camera, with its in-game lighting. Replaces everything in the Preview folder (copies of your Ayan and Subrata rigs are in ServerStorage → "Intro rigs (originals)"). Run a location command afterwards to put the normal lighting back.</p>
+      <label>Cutscene second <input id="time" type="number" min="0" max="102.7" step="any" value="86"></label>
+      <p>0 opening wide, 33 the mask comes out, 40 mask on, 66 the hit, 72 "It came from this side", 84 the crocodile rises, 86 tug-of-war, 92 the plunge, 100 the player reveal. The cutscene is 102.7 s; gameplay starts right after it.</p>
+      <pre id="intro">local c=86 local F=game.ReplicatedStorage.LF_Intro:Clone() local T=require(F.Timeline) local t=T.begin+c local w=workspace.LF_Introduction local old=w:FindFirstChild("Preview") if old then old:Destroy() end local P=Instance.new("Folder") P.Name="Preview" P.Parent=w local cf=T.boat(t,1,0) local draw,dir=require(F.Scene)(P,false) draw(t,cf,1,false,CFrame.new(),0) local cam=workspace.CurrentCamera cam.CFrame,cam.FieldOfView=dir:camera(c,cf,T.level(t),cf,false) cam.Focus=cam.CFrame*CFrame.new(0,0,-12) local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do if L:GetAttribute("Old"..k)==nil then L:SetAttribute("Old"..k,L[k]) end end local d=math.clamp(c/T.cut.length*T.play/167,0,1) local rgb=Color3.fromRGB L.ClockTime=17.52+d*1.93 L.FogStart=12 L.FogEnd=214-d*57 L.FogColor=rgb(194,161,128):Lerp(rgb(39,58,65),d) L.Ambient=rgb(66,72,80) L.OutdoorAmbient=rgb(103,112,120) local g=L:FindFirstChild("IntroPreviewGrade") or Instance.new("ColorCorrectionEffect") g.Name="IntroPreviewGrade" g.Saturation=-.26 g.TintColor=rgb(255,232,205):Lerp(rgb(180,213,227),d) g.Parent=L</pre>
+    </section>
+  </div>
+
+  <div role="tabpanel" id="panel-locations" aria-labelledby="tab-locations" hidden>
+    <p>Each one puts the normal lighting back (undoing the cutscene preview) and moves the camera there. Run Lobby before you press Play, save or publish.</p>
+    <section class="card">
+      <div class="head"><h2>Lobby</h2><button type="button" data-copy="lobby">Copy</button></div>
+      <p>The Waiting Ghat and the boat jetty.</p>
+      <pre id="lobby">local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do local v=L:GetAttribute("Old"..k) if v~=nil then L[k]=v L:SetAttribute("Old"..k,nil) end end local g=L:FindFirstChild("IntroPreviewGrade") if g then g:Destroy() end workspace.CurrentCamera.CFrame=CFrame.lookAt(Vector3.new(52,34,272),Vector3.new(8,8,228)) workspace.CurrentCamera.FieldOfView=70</pre>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Crash site</h2><button type="button" data-copy="crash">Copy</button></div>
+      <p>Where the boat runs onto the shore at the end of the river, seen from the water.</p>
+      <pre id="crash">local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do local v=L:GetAttribute("Old"..k) if v~=nil then L[k]=v L:SetAttribute("Old"..k,nil) end end local g=L:FindFirstChild("IntroPreviewGrade") if g then g:Destroy() end workspace.CurrentCamera.CFrame=CFrame.lookAt(Vector3.new(9995,266,-1545),Vector3.new(10062,252,-1492)) workspace.CurrentCamera.FieldOfView=70</pre>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Camp</h2><button type="button" data-copy="camp">Copy</button></div>
+      <p>The abandoned campsite and its three tents.</p>
+      <pre id="camp">local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do local v=L:GetAttribute("Old"..k) if v~=nil then L[k]=v L:SetAttribute("Old"..k,nil) end end local g=L:FindFirstChild("IntroPreviewGrade") if g then g:Destroy() end workspace.CurrentCamera.CFrame=CFrame.lookAt(Vector3.new(10120,265,-1497),Vector3.new(10146,254,-1525)) workspace.CurrentCamera.FieldOfView=70</pre>
+    </section>
+    <section class="card">
+      <div class="head"><h2>Trail</h2><button type="button" data-copy="trail">Copy</button></div>
+      <p>Just past the camp, looking south down the marked trail.</p>
+      <pre id="trail">local L=game.Lighting for _,k in {"ClockTime","FogStart","FogEnd","FogColor","Ambient","OutdoorAmbient"} do local v=L:GetAttribute("Old"..k) if v~=nil then L[k]=v L:SetAttribute("Old"..k,nil) end end local g=L:FindFirstChild("IntroPreviewGrade") if g then g:Destroy() end workspace.CurrentCamera.CFrame=CFrame.lookAt(Vector3.new(10141,263,-1545),Vector3.new(10131,256,-1620)) workspace.CurrentCamera.FieldOfView=70</pre>
+    </section>
+  </div>
 </main>
 <script>
   const intro = document.getElementById("intro");
@@ -52,6 +82,24 @@
     const t = e.target.valueAsNumber;
     if (Number.isFinite(t) && t >= 0) intro.textContent = intro.textContent.replace(/^local c=[\d.]+/, "local c=" + t);
   });
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function show(tab) {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    }
+    tab.focus();
+  }
+  for (const t of tabs) {
+    t.addEventListener("click", () => show(t));
+    t.addEventListener("keydown", (e) => {
+      const i = tabs.indexOf(t);
+      if (e.key === "ArrowRight") show(tabs[(i + 1) % tabs.length]);
+      if (e.key === "ArrowLeft") show(tabs[(i + tabs.length - 1) % tabs.length]);
+    });
+  }
   function selectText(el) {
     const range = document.createRange();
     range.selectNodeContents(el);
